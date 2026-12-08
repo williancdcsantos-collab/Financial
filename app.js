@@ -13,6 +13,16 @@ var firebaseConfig={
 var ME="williamcdc.santos@gmail.com";
 var fb=initializeApp(firebaseConfig),auth=getAuth(fb),db=getFirestore(fb);
 var DEF={d:["Moradia","Mercado","Transporte","Alimentação fora","Saúde","Lazer","Estudos","Contas","Outros"],r:["Salário","Extra","Investimentos","Outros"]};
+var COFRES=[
+ {g:"livre",nome:"RE — reserva livre",v:1140.57,meta:2000,nota:"Único dinheiro livre. Qualquer falta sai daqui."},
+ {g:"fatura",nome:"Fatura Itaú",v:1982.61,meta:1982.61,nota:"Alocado. Vence dia 16/12."},
+ {g:"fatura",nome:"Fatura Meli",v:533.69,meta:583.24,nota:"Alocado. Faltam R$ 49,55 da RE em jan; zera em jan."},
+ {g:"fatura",nome:"Fatura Inter",v:0,meta:0,nota:"Alocado. Zerado."},
+ {g:"meta",nome:"iPhone 17e",v:456.89,meta:1700,nota:"Meta para a última parcela, em 2028."},
+ {g:"meta",nome:"Passagens",v:322.84,meta:0,nota:"Viagem."},
+ {g:"meta",nome:"Hospedagem",v:436.09,meta:0,nota:"Viagem."},
+ {g:"meta",nome:"Cofrinho da virada",v:0,meta:0,nota:"130% do CDI."}
+];
 var S={pronto:false,user:false,p:"mes",ref:ymd(new Date()),view:"home",show:false,e:[],cats:{d:DEF.d.slice(),r:DEF.r.slice()},cards:[],m:null,erro:""};
 var app=document.getElementById("app"),unE=null,unC=null,unK=null;
 try{S.show=localStorage.getItem("finshow")==="1"}catch(x){}
@@ -82,9 +92,9 @@ var COR=["#d2563f","#2f4fd1","#e0a21b","#1f9d6b","#8e5bd6","#16a5b8","#e06aa0","
 function mesAbr(d){return d.toLocaleDateString("pt-BR",{month:"short"}).replace(".","")}
 function head(){
  var h='<div class="row sp"><h1>Finanças</h1><div class="row"><button data-act="eye">'+(S.show?"Ocultar valores":"Ver valores")+'</button><button data-act="sair">Sair</button></div></div>';
- h+='<div class="seg">'+[["home","Balanço"],["lanc","Lançamentos"],["fut","Futuro"],["aj","Ajustes"]].map(function(t){return '<button data-act="view" data-v="'+t[0]+'" class="'+(S.view===t[0]?"on":"")+'">'+t[1]+'</button>'}).join("")+'</div>';
+ h+='<div class="seg">'+[["home","Balanço"],["lanc","Lançamentos"],["fut","Futuro"],["cof","Cofrinhos"],["aj","Ajustes"]].map(function(t){return '<button data-act="view" data-v="'+t[0]+'" class="'+(S.view===t[0]?"on":"")+'">'+t[1]+'</button>'}).join("")+'</div>';
  if(S.erro)h+='<p class="err">'+esc(S.erro)+'</p>';
- if(S.view==="aj"||S.view==="fut")return h;
+ if(S.view==="aj"||S.view==="fut"||S.view==="cof")return h;
  h+='<div class="seg" style="margin-top:0">'+[["dia","Dia"],["semana","Semana"],["mes","Mês"],["ano","Ano"]].map(function(t){return '<button data-act="per" data-v="'+t[0]+'" class="'+(S.p===t[0]?"on":"")+'">'+t[1]+'</button>'}).join("")+'</div>';
  return h+'<div class="row nav"><button data-act="nav" data-v="-1" aria-label="Anterior">‹</button><b>'+esc(label())+'</b><button data-act="nav" data-v="1" aria-label="Próximo">›</button></div>';
 }
@@ -193,6 +203,24 @@ function futuro(){
  h+='</div>'+(S.show?'<div class="lbl">'+comp.map(function(v){return '<span>'+brl(v)+'</span>'}).join("")+'</div>':"")+'</div>';
  return h;
 }
+function cofrinhos(){
+ var tot=0;COFRES.forEach(function(c){tot+=c.v});
+ var h='<div class="card"><div class="verd">Guardado '+val(tot)+'</div><div class="lbl"><span>Rendimento em 12 meses</span><span>'+val(321.78)+'</span></div><p class="dica">Valores do Dashboard Financeiro (dez/2026). Nesta versão eles são fixos; edição vem no próximo passo.</p></div>';
+ [["livre","Livre"],["fatura","Alocado para faturas"],["meta","Metas e viagem"]].forEach(function(g){
+  var itens=COFRES.filter(function(c){return c.g===g[0]});
+  if(!itens.length)return;
+  h+='<div class="card"><h3>'+g[1]+'</h3>';
+  itens.forEach(function(c){
+   var pct=c.meta>0?Math.min(100,Math.round(c.v/c.meta*100)):null;
+   h+='<div class="cat"><div class="lbl"><span style="color:var(--ink)"><b>'+esc(c.nome)+'</b></span><b>'+val(c.v)+'</b></div>';
+   if(pct!==null)h+='<div class="bar"><i style="width:'+pct+'%;background:var(--rec)"></i></div><div class="lbl"><span>'+pct+'% de '+val(c.meta)+'</span></div>';
+   if(c.nota)h+='<p class="dica" style="margin:4px 0 0">'+esc(c.nota)+'</p>';
+   h+='</div>';
+  });
+  h+='</div>';
+ });
+ return h;
+}
 function injetaEstilo(){
  if(document.getElementById("est-rel"))return;
  var s=document.createElement("style");
@@ -275,8 +303,8 @@ function render(){
  if(!S.pronto)return;
  if(!S.user)return login();
  if(S.view==="rel"){app.innerHTML=relatorio();return}
- var corpo=S.view==="home"?home():S.view==="lanc"?lanc():S.view==="fut"?futuro():ajustes();
- app.innerHTML=head()+corpo+(S.view==="aj"?"":'<button class="pri fab" data-act="novo">+ Lançar</button>')+(S.m?modal():"");
+ var corpo=S.view==="home"?home():S.view==="lanc"?lanc():S.view==="fut"?futuro():S.view==="cof"?cofrinhos():ajustes();
+ app.innerHTML=head()+corpo+(S.view==="aj"||S.view==="cof"?"":'<button class="pri fab" data-act="novo">+ Lançar</button>')+(S.m?modal():"");
 }
 function ler(){
  if(!S.m)return;
